@@ -25,7 +25,6 @@ import java.util.stream.Collectors;
 @Setter(onMethod_ = @Autowired)
 public abstract class ListLoader<T> {
     private static volatile String CHATGPT_OVERRIDE_IP = "193.233.112.88";
-    private static final String GOOGLE_AI_OVERRIDE_IP = "193.233.112.88";
     private static final Set<String> LEGACY_GEOHIDE_IPS = Set.of("45.155.204.190", "37.230.192.51");
     private static final Pattern GEOHIDE_IP_COMMENT = Pattern.compile("^\\s*#\\s*((?:\\d{1,3}\\.){3}\\d{1,3})\\s*$");
     private static final Pattern HOSTS_ENTRY = Pattern.compile("^(\\s*)((?:\\d{1,3}\\.){3}\\d{1,3})(\\s+.*)$");
@@ -78,15 +77,14 @@ public abstract class ListLoader<T> {
         }
         Set<String> geoHideIps = extractGeoHideIps(lines);
         StringBuilder result = new StringBuilder(body.length());
-        boolean chat = false, google = false;
+        boolean chat = false;
         for (int i = 0; i < lines.length; i++) {
             String line = lines[i], header = line.stripLeading().toLowerCase(Locale.ROOT);
-            if (header.startsWith("# chatgpt (openai)")) { Log.io("Using GeoHide ChatGPT override IP: " + CHATGPT_OVERRIDE_IP); chat = true; google = false; }
-            else if (header.startsWith("# google gemini ai") || header.startsWith("# google ai")) { Log.io("Using GeoHide Google AI override IP: " + GOOGLE_AI_OVERRIDE_IP); chat = false; google = true; }
-            else if (header.startsWith("#")) { chat = false; google = false; }
+            if (header.startsWith("# chatgpt (openai)")) { Log.io("Using GeoHide ChatGPT override IP: " + CHATGPT_OVERRIDE_IP); chat = true; }
+            else if (header.startsWith("# google gemini ai") || header.startsWith("# google ai")) { Log.io("Keeping regional GeoHide Google AI IPs from source"); chat = false; }
+            else if (header.startsWith("#")) { chat = false; }
             else if (chat) line = replaceGeoHideIp(line, CHATGPT_OVERRIDE_IP, geoHideIps);
             else if (isHostsEntryFor(line, "ws.chatgpt.com")) line = replaceHostsEntryIp(line, CHATGPT_OVERRIDE_IP);
-            else if (google) line = replaceGeoHideIp(line, GOOGLE_AI_OVERRIDE_IP, geoHideIps);
             result.append(line);
             if (header.startsWith("# chatgpt (openai)") && !hasWsHost) result.append((char) 10).append(CHATGPT_OVERRIDE_IP).append(" ws.chatgpt.com");
             if (i < lines.length - 1) result.append((char) 10);
