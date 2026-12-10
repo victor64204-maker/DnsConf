@@ -22,6 +22,17 @@ public class NextDnsTaskRunner implements DnsTaskRunner {
     private final NextDnsRewriteService nextDnsRewriteService;
     private final GeoHideChatGptRouteSelector routeSelector;
 
+    private static String preferGeoHideEuSource(String source) {
+        String normalized = source.toLowerCase(java.util.Locale.ROOT);
+        if (normalized.contains("raw.githubusercontent.com/internet-helper/geohidedns/")
+                && normalized.matches(".*/hosts/hosts(?:\\?.*)?")) {
+            String regionalSource = source.replaceFirst("/hosts/hosts(?=$|\\?)", "/hosts/eu/hosts");
+            Log.common("Using EU GeoHide source for regional Google and other service routes.");
+            return regionalSource;
+        }
+        return source;
+    }
+
     @Override
     public void run() {
         Log.global("NextDNS Rewrite");
@@ -31,7 +42,9 @@ public class NextDnsTaskRunner implements DnsTaskRunner {
         User-managed Rewrite rules are preserved; agreed Instagram/Facebook/Canva rules are removed.
         """);
 
-        List<String> rewriteSources = EnvParser.parse(REDIRECT);
+        List<String> rewriteSources = EnvParser.parse(REDIRECT).stream()
+                .map(NextDnsTaskRunner::preferGeoHideEuSource)
+                .toList();
         if (rewriteSources.isEmpty()) {
             throw new IllegalStateException("No REDIRECT sources configured; refusing to change existing Rewrite rules.");
         }
